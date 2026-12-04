@@ -12,6 +12,7 @@ import tempfile
 import urllib.request
 import zipfile
 from patch_kernel_wait import patch as patch_kernel_wait
+import patch_workspace_help
 
 HERE = Path(__file__).resolve().parent
 COMMITMENT = '1016c31e39ce3764d9a418cbb491a392c802c1b86ccc1367f009f5c59bf8f5fd'
@@ -94,7 +95,15 @@ with tempfile.TemporaryDirectory(prefix='codi-jupyterlite-') as tmp:
         shutil.copyfile(wheel, py / wheel.name)
         lock['packages'][name] = {'depends': deps, 'file_name': wheel.name, 'imports': [name], 'install_dir': 'site', 'name': name, 'package_type': 'package', 'sha256': expected, 'unvendored_tests': False, 'version': version}
     lock_path.write_text(json.dumps(lock, indent=2) + '\n')
-    settings = source / 'jupyter-lite.json'; data = json.loads(settings.read_text()); data['jupyter-config-data']['litePluginSettings']['@jupyterlite/pyodide-kernel-extension:kernel']['pipliteUrls'] = ['./extensions/@jupyterlite/pyodide-kernel-extension/static/pypi/all.json?sha256=' + sha(index)]; settings.write_text(json.dumps(data, indent=2) + '\n')
+    settings = source / 'jupyter-lite.json'
+    data = json.loads(settings.read_text())
+    config = data['jupyter-config-data']
+    config['litePluginSettings']['@jupyterlite/pyodide-kernel-extension:kernel']['pipliteUrls'] = [
+        './extensions/@jupyterlite/pyodide-kernel-extension/static/pypi/all.json?sha256=' + sha(index)
+    ]
+    patch_workspace_help.configure(config)
+    settings.write_text(json.dumps(data, indent=2) + '\n')
+    patch_workspace_help.patch(source)
     patch_kernel_wait(source)
     manager = source / 'extensions/@jupyter-widgets/jupyterlab-manager'
     if not (manager / 'package.json').is_file(): raise RuntimeError('Widget frontend manager missing')
