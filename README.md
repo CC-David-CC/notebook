@@ -1,5 +1,37 @@
 # Python Notebook
 
+## Try it in a minute
+
+Run the starter cell with **Shift+Enter** or **Run cell**. Check for
+`Mean: 12.10`, change one measurement, and run it again. Save the editable
+`.ipynb` with **Save notebook**. In a guest session, download a copy from
+Files before leaving. To return to Files on a small screen, minimize Notebook.
+The task picker brings your open notebook back.
+
+## Tested Chromium configurations
+
+A dedicated GPU was unnecessary for the guest Python and CSV workflow.
+These results cover WebOS package `9438dfc2d5dd` from source `ea0c9700`
+on December 15, 2026. Each timing is a single observed run.
+
+| Renderer | Layout | First Python result |
+| --- | --- | ---: |
+| NVIDIA RTX PRO 6000 | Desktop | 5.15 s |
+| SwiftShader software | Desktop | 6.41 s |
+| SwiftShader software | Emulated phone, 390 × 844 | 5.59 s |
+
+Each run imported a CSV, calculated a total of 14, exported the result,
+saved and reopened the notebook, and recovered from an invalid notebook
+without changing the original files. Desktop runs also verified resizing,
+maximizing, restoring, and tiling beside Files.
+
+Allow service workers on the site. Blocking registration produced browser
+errors during JupyterLite startup in diagnostic runs. Normal registration
+passed on the configurations above. These checks covered guest use. They
+did not exercise account synchronization or a physical touchscreen.
+
+## How it works
+
 This app embeds JupyterLite with the browser-local Pyodide Python kernel. Run
 Python in the notebook; Linux terminal programs and subprocesses use the
 separate temporary v86 environment and are not the Pyodide kernel.
