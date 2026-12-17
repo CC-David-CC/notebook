@@ -1,5 +1,13 @@
 # Python Notebook
 
+## Use a selected code cell from a WebOS chat
+
+Sign in and open a saved private conversation without attachments. In **Sources and tools**, choose **Tools** and enable **Ask to use apps** for the chat. Open Python Notebook, wait for Python and select one editable code cell. In the chat, choose **Allow Python control** for this window.
+
+Try “Read the selected cell” or “Replace this cell with Python that prints 6 times 7.” Writing clears the old output. Run it with a separate request. “Run the selected cell and show the output” works in Open WebUI. In AI Chat, request the output separately. Reads return up to 6,000 characters of source or plain text output. Chat can replace up to 6,000 characters in one cell.
+
+The cell uses the notebook’s normal editing history, kernel and browser permissions. Linked notebooks can autosave. **Stop** disconnects the chat. Code already running can finish and its effects can persist. [See the guide and examples](https://github.com/CC-David-CC/open-webui/blob/webos/craft-live/webos/USING-OPENVIKING.md#try-python).
+
 This app embeds JupyterLite with the browser-local Pyodide Python kernel. Run
 Python in the notebook; Linux terminal programs and subprocesses use the
 separate temporary v86 environment and are not the Pyodide kernel.
