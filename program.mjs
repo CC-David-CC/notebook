@@ -116,8 +116,9 @@ export function connectNotebookProgram(host,{app,widget,frame,current,path}) {
     observed?.changed.disconnect(changed);
     observed=notebook.activeCell?.model.sharedModel;
     observed?.changed.connect(changed);
-    invalidate();
+    if(!writing)invalidate();
   }
+  function selectionChanged(){if(!writing)invalidate();}
   function listen(source,fn){
     source.connect(fn);
     disconnect.push(()=>source.disconnect(fn));
@@ -187,6 +188,15 @@ export function connectNotebookProgram(host,{app,widget,frame,current,path}) {
     check();
     if(id==='notebook-cells'){
       target(expected);
+      // Synchronous edits can emit the same Jupyter signals as human input.
+      // Advance the offer without reporting our own edit as a takeover. Do not
+      // suppress input during an asynchronous execution or the user's edits.
+      if(['write','insert','remove'].includes(args.action)){
+        serial++;writing=true;
+        try{return cells[args.action](args);}
+        finally{writing=false;}
+      }
+      if(args.action==='run')serial++;
       return await cells[args.action](args);
     }
     const cell=target(expected),index=notebook.activeCellIndex+1;
@@ -230,7 +240,7 @@ export function connectNotebookProgram(host,{app,widget,frame,current,path}) {
     listen(widget.context.pathChanged,switchNotebook);
     listen(context.kernelChanged,switchNotebook);
     listen(notebook.activeCellChanged,select);
-    listen(notebook.selectionChanged,invalidate);
+    listen(notebook.selectionChanged,selectionChanged);
     listen(notebook.model.cells.changed,select);
     listen(widget.disposed,dispose);
     select();

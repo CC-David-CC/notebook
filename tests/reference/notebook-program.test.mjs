@@ -17,6 +17,7 @@ function fixture(t) {
     model:{defaultKernelLanguage:'python',cells:{changed:signal()}}};
   const widget={sessionContext:context,content:notebook,disposed:signal(),context:{pathChanged:signal(),model:{}},isVisible:true};
   const seen={reads:0,runs:0,writes:0,stops:0,inputs:0,released:0,checks:[],clears:0};
+  let nextId=0;
   class CodeCell {
     constructor(){
       this.isVisible=true;
@@ -26,7 +27,7 @@ function fixture(t) {
       const shared={changed:signal(),undoManager:{stopCapturing(){seen.stops++;}},source:'print(2)',
         getSource(){seen.reads++;return this.source;},
         setSource(text){seen.writes++;this.source=text;this.changed.emit(this,{sourceChange:[{}]});}};
-      this.model={sharedModel:shared,outputs,type:'code',executionState:'idle',getMetadata:()=>undefined,
+      this.model={id:'cell'+(++nextId),sharedModel:shared,outputs,type:'code',executionState:'idle',getMetadata:()=>undefined,
         clearExecution(){seen.clears++;outputs.length=0;}};
     }
     static execute(cell,session){
@@ -38,6 +39,11 @@ function fixture(t) {
     }
   }
   notebook.widgets.push(new CodeCell(),new CodeCell());
+  notebook.model.sharedModel={insertCell(index,row){
+    const cell=new CodeCell();cell.model.id=row.id;cell.model.type=row.cell_type;
+    cell.model.sharedModel.source=row.source;notebook.widgets.splice(index,0,cell);
+    notebook.model.cells.changed.emit();notebook.selectionChanged.emit();
+  }};
   function select(i) {
     notebook.activeCellIndex=i;
     notebook.activeCell=notebook.widgets[i];
@@ -141,6 +147,18 @@ test('bounded source is one undo group and clears stale output without schedulin
   await assert.rejects(execute('run',{},prior),{name:'AbortError'});
   await assert.rejects(execute('output'),/Run this cell again/);
   assert.equal((await execute('read')).truncated,false);
+});
+
+test('cell writes and insertions advance the offer without cancelling themselves',async t=>{
+  const {a,seen,execute,shared}=fixture(t);
+  const initial=await execute('cells',{action:'list'}),id=initial.cells[0].id;
+  const prior=a.stamp();
+  const written=await execute('cells',{action:'write',id,revision:initial.revision,source:'x=1'});
+  assert.equal(seen.inputs,0);assert.notEqual(a.stamp(),prior);
+  const inserted=await execute('cells',{action:'insert',revision:written.revision,position:2,type:'code',source:'print(x)'});
+  assert.equal(inserted.status,'inserted');assert.equal(seen.inputs,0);
+  shared.setSource('human');assert.equal(seen.inputs,1);
+  await assert.rejects(execute('cells',{action:'read',id,revision:inserted.revision}),/changed/);
 });
 
 test('run consumes the snapshot, never advances and shares only bounded plain text',async t=>{
