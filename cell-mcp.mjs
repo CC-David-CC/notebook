@@ -48,7 +48,11 @@ export function notebookCells(book, context) {
       const type = model.type;
       const source = model.sharedModel.getSource();
       if (!ID.test(id) || !['code', 'markdown', 'raw'].includes(type) || typeof source !== 'string') throw Error('Invalid notebook cell');
-      return {id, type, position: index + 1, source};
+      const execution = type === 'code' && ['idle', 'busy', 'running'].includes(model.executionState)
+        ? model.executionState : null;
+      const executionCount = type === 'code' && Number.isSafeInteger(model.executionCount)
+        ? model.executionCount : null;
+      return {id, type, position: index + 1, source, execution, executionCount};
     });
   }
   function current() {
@@ -90,7 +94,8 @@ export function notebookCells(book, context) {
     },
     list() {
       const {cells, revision} = current();
-      return {revision, cells: cells.map(({id, type, position, source}) => ({id, type, position, preview: source.slice(0, 120)}))};
+      return {revision, cells: cells.map(({id, type, position, source, execution, executionCount}) =>
+        ({id, type, position, preview: source.slice(0, 120), execution, executionCount}))};
     },
     read({id, revision}) {
       const state = expect(revision), {item} = target(state, id);

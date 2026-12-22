@@ -54,3 +54,15 @@ test('an edit that is undone still invalidates the prior revision', () => {
   assert.throws(()=>api.read({id:'one',revision:old.revision}),/changed/);
   api.dispose();
 });
+test('execution status is visible without changing the source revision', () => {
+  const {book,api}=fixture();
+  const first=api.list();
+  book.widgets[0].model.executionState='running';
+  book.widgets[0].model.executionCount=3;
+  const next=api.list();
+  assert.equal(next.cells[0].execution,'running');
+  assert.equal(next.cells[0].executionCount,3);
+  assert.equal(next.revision,first.revision);
+  assert.equal(next.cells[1].execution,null);
+  api.dispose();
+});
