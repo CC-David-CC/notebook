@@ -64,9 +64,9 @@ function fixture(t) {
 test('exact review does not access code, and rejects malformed source or extra fields',async t=>{
   const {a,execute,seen}=fixture(t);
   assert(Object.isFrozen(a));
-  assert.deepEqual(a.commands.map(c=>c.id),['notebook-read','notebook-write','notebook-run','notebook-output']);
+  assert.deepEqual(a.commands.map(c=>c.id),['notebook-read','notebook-write','notebook-run','notebook-output','notebook-cells']);
   for(const {id,parameters} of a.commands){
-    const args=id==='notebook-write'?{source:'secret'}:{};
+    const args=id==='notebook-write'?{source:'secret'}:id==='notebook-cells'?{action:'list'}:{};
     const review=a.review(id,args,a.stamp());
     assert.equal(review.mutation,['notebook-write','notebook-run'].includes(id));
     assert.deepEqual(review.rows,[]);

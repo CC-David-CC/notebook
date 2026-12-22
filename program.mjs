@@ -1,3 +1,5 @@
+import {notebookCells} from './cell-mcp.mjs';
+
 // This adapter is private to a signed-in Desktop grant. It never opens a file,
 // changes the selection, runs a range or starts a kernel.
 const LIMIT=6000;
@@ -7,7 +9,12 @@ const commands=[
   {id:'notebook-write',description:'Replace the selected Python cell and clear its old results. Normal notebook autosave applies. This does not run it.',
     parameters:{...empty,properties:{source:{type:'string',minLength:1,maxLength:LIMIT}},required:['source']}},
   {id:'notebook-run',description:'Run the selected Python cell once in its browser kernel without advancing. A running result does not mean completion.',parameters:empty},
-  {id:'notebook-output',description:'Read plain text results from the selected Python cell. Rich output is omitted.',parameters:empty}
+  {id:'notebook-output',description:'Read plain text results from the selected Python cell. Rich output is omitted.',parameters:empty},
+  {id:'notebook-cells',description:'Inspect and edit notebook cells by stable ID and revision.',parameters:{
+    type:'object',properties:{action:{type:'string',enum:['list','read','write','insert','remove','run','output']},
+      id:{type:'string',maxLength:64},revision:{type:'string',maxLength:64},
+      source:{type:'string',maxLength:LIMIT},position:{type:'integer',minimum:1},
+      type:{type:'string',enum:['code','markdown']}},required:['action'],additionalProperties:false}}
 ];
 function bounded(parts,field) {
   let value='',count=0;
@@ -38,6 +45,19 @@ function validate(id,args) {
   if(!commands.some(c=>c.id===id)||!args||typeof args!=='object'||Array.isArray(args)||
     ![Object.prototype,null].includes(Object.getPrototypeOf(args)))throw Error('Invalid notebook operation.');
   const keys=Reflect.ownKeys(args);
+  if(id==='notebook-cells'){
+    const allowed={list:['action'],read:['action','id','revision'],write:['action','id','revision','source'],
+      insert:['action','revision','position','type','source'],remove:['action','id','revision'],
+      run:['action','id','revision'],output:['action','id','revision']};
+    const required=allowed[args.action];
+    if(!required||keys.length!==required.length||required.some(key=>!keys.includes(key)))throw Error('Invalid notebook operation.');
+    if(('id'in args&&(typeof args.id!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(args.id)))||
+      ('revision'in args&&(typeof args.revision!=='string'||!/^[0-9a-f-]{36}$/.test(args.revision)))||
+      ('source'in args&&(typeof args.source!=='string'||args.source.length>LIMIT))||
+      ('position'in args&&(!Number.isSafeInteger(args.position)||args.position<1))||
+      ('type'in args&&!['code','markdown'].includes(args.type)))throw Error('Invalid notebook operation.');
+    return args;
+  }
   if(id!=='notebook-write'){
     if(keys.length)throw Error('This operation takes no arguments.');
     return;
@@ -75,6 +95,7 @@ export function connectNotebookProgram(host,{app,widget,frame,current,path}) {
   const life=new AbortController(), {signal}=life;
   const listeners=new Set(),disconnect=[],outdated=new WeakSet();
   const notebook=widget.content,context=widget.sessionContext;
+  const cells=notebookCells(notebook,context);
   let serial=0,identity=null,linked=null,observed=null,writing=false,composing=false,release;
   function invalidate(){
     serial++;
@@ -105,6 +126,7 @@ export function connectNotebookProgram(host,{app,widget,frame,current,path}) {
     if(signal.aborted)return;
     life.abort();
     observed?.changed.disconnect(changed);
+    cells.dispose();
     for(const stop of disconnect)stop();
     listeners.clear();
     release?.();
@@ -145,6 +167,10 @@ export function connectNotebookProgram(host,{app,widget,frame,current,path}) {
   function review(id,args,expected){
     validate(id,args);
     target(expected);
+    if(id==='notebook-cells'){
+      const mutation=['write','insert','remove','run'].includes(args.action);
+      return {mutation,details:(mutation?'Change or run':'Read')+' notebook cells by ID.',rows:[]};
+    }
     const index=notebook.activeCellIndex+1;
     const details={
       'notebook-read':'Share the source of Python cell '+index+' with this chat.',
@@ -159,6 +185,10 @@ export function connectNotebookProgram(host,{app,widget,frame,current,path}) {
     target(expected);
     await check.refresh();
     check();
+    if(id==='notebook-cells'){
+      target(expected);
+      return await cells[args.action](args);
+    }
     const cell=target(expected),index=notebook.activeCellIndex+1;
     const model=cell.model, shared=model.sharedModel;
     if(id==='notebook-read')return {cell:index,...bounded([shared.getSource()],'source')};
