@@ -1,4 +1,4 @@
-import {notebookCells} from './cell-mcp.mjs';
+import {notebookCells, safeDisplayResult} from './cell-mcp.mjs';
 
 // This adapter is private to a signed-in Desktop grant. It never opens a file,
 // changes the selection, runs a range or starts a kernel.
@@ -69,19 +69,9 @@ function validate(id,args) {
 }
 function stale() {throw new DOMException('The selected notebook cell changed. Select it again.','AbortError');}
 
-// Jupyter installs the output future synchronously. Limit rich messages from
-// this execution to their plain fallback before they reach the output area.
-function plainResult(msg) {
-  if(!['execute_result','display_data','update_display_data'].includes(msg.header.msg_type))return true;
-  const text=msg.content.data?.['text/plain'];
-  if(typeof text!=='string')return false;
-  msg.content.data={'text/plain':text};
-  msg.content.metadata={};
-  return true;
-}
 async function run(cell,context) {
   const result=cell.constructor.execute(cell,context);
-  cell.outputArea.future?.registerMessageHook(plainResult);
+  cell.outputArea.future?.registerMessageHook(safeDisplayResult);
   let timer;
   try {
     return await Promise.race([

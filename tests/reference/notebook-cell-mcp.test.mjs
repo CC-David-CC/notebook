@@ -1,9 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {notebookCells} from '../../cell-mcp.mjs';
+import {notebookCells, safeDisplayResult} from '../../cell-mcp.mjs';
 
 globalThis.crypto ??= webcrypto;
+test('agent execution preserves bounded PNG plots and removes active output', () => {
+  const png='iVBORw0KGgoAAAANSUhEUg==';
+  const message={header:{msg_type:'display_data'},content:{data:{'text/plain':'Figure','image/png':png,'text/html':'<script>bad()</script>'},metadata:{unsafe:true}}};
+  assert.equal(safeDisplayResult(message),true);
+  assert.deepEqual(message.content,{data:{'text/plain':'Figure','image/png':png},metadata:{}});
+  for(const invalid of ['not-a-png','iVBORw0KGgo'+ 'A'.repeat(8*1024*1024)]){
+    const m={header:{msg_type:'display_data'},content:{data:{'image/png':invalid}}};
+    assert.equal(safeDisplayResult(m),false);
+  }
+  const rich={header:{msg_type:'display_data'},content:{data:{'text/html':'<script>bad()</script>'}}};
+  assert.equal(safeDisplayResult(rich),false);
+});
 function fixture() {
   class Cell {
     constructor(row) {

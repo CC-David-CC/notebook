@@ -19,11 +19,17 @@ export const notebookMcpTools = Object.freeze([
   tool('read_output','Read bounded plain-text output from a completed Python cell.',{id,revision},['id','revision']),
 ]);
 
-function plainResult(msg) {
+// Preserve bounded PNG plots for the person viewing the notebook. Rich HTML,
+// scripts and other active output are never forwarded through this path.
+export function safeDisplayResult(msg) {
   if (!['execute_result', 'display_data', 'update_display_data'].includes(msg.header.msg_type)) return true;
-  const text = msg.content.data?.['text/plain'];
-  if (typeof text !== 'string') return false;
-  msg.content.data = {'text/plain': text};
+  const text = msg.content.data?.['text/plain'], png = msg.content.data?.['image/png'];
+  const data = {};
+  if (typeof text === 'string') data['text/plain'] = text;
+  if (typeof png === 'string' && png.length <= 8 * 1024 * 1024 &&
+      /^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(png)) data['image/png'] = png;
+  if (!Object.keys(data).length) return false;
+  msg.content.data = data;
   msg.content.metadata = {};
   return true;
 }
@@ -138,7 +144,7 @@ export function notebookCells(book, context) {
       if (item.type !== 'code' || !item.source.trim()) throw Error('Choose a nonempty Python cell.');
       idle();
       const running = cell.constructor.execute(cell, context);
-      cell.outputArea?.future?.registerMessageHook(plainResult);
+      cell.outputArea?.future?.registerMessageHook(safeDisplayResult);
       let timer;
       let reply;
       try {
