@@ -22,7 +22,8 @@ function fixture() {
       const listeners=new Set();
       const changed={connect(fn){listeners.add(fn);},disconnect(fn){listeners.delete(fn);}};
       const sharedModel = {changed,source: row.source, getSource(){return this.source;}, setSource(value){this.source=value;for(const fn of listeners)fn(this,{sourceChange:true});}, undoManager:{stopCapturing(){}}};
-      this.model = {id: row.id, type: row.cell_type, sharedModel, getMetadata(){}, clearExecution(){}};
+      const outputs=[];outputs.get=i=>outputs[i];
+      this.model = {id: row.id, type: row.cell_type, sharedModel, outputs, getMetadata(){}, clearExecution(){}};
     }
     static async execute() { return {content:{status:'ok'}}; }
   }
@@ -76,5 +77,18 @@ test('execution status is visible without changing the source revision', () => {
   assert.equal(next.cells[0].executionCount,3);
   assert.equal(next.revision,first.revision);
   assert.equal(next.cells[1].execution,null);
+  api.dispose();
+});
+test('read_plot returns only the selected current PNG and refuses stale or invalid output', () => {
+  const {book,api}=fixture();
+  const cell=book.widgets[0],png='iVBORw0KGgoAAAANSUhEUg==';
+  cell.model.outputs.push({toJSON:()=>({output_type:'display_data',data:{'image/png':png,'text/html':'private'}})});
+  const state=api.list(),result=api.image({id:'one',revision:state.revision,index:1});
+  assert.deepEqual(result,{id:'one',revision:state.revision,index:1,mimeType:'image/png',data:png});
+  assert.throws(()=>api.image({id:'one',revision:state.revision,index:2}),/No PNG/);
+  assert.throws(()=>api.image({id:'one',revision:state.revision,index:0}),/index/);
+  cell.model.isDirty=true;assert.throws(()=>api.image({id:'one',revision:state.revision,index:1}),/Run this cell/);
+  cell.model.isDirty=false;cell.model.sharedModel.setSource('human edit');
+  assert.throws(()=>api.image({id:'one',revision:state.revision,index:1}),/changed/);
   api.dispose();
 });

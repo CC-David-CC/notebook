@@ -17,6 +17,7 @@ export const notebookMcpTools = Object.freeze([
   tool('delete_cell','Remove a cell by ID, keeping at least one cell.',{id,revision},['id','revision']),
   tool('run_cell','Run a nonempty Python cell by ID. If still running, wait before reading output.',{id,revision},['id','revision']),
   tool('read_output','Read bounded plain-text output from a completed Python cell.',{id,revision},['id','revision']),
+  tool('read_plot','Share a PNG graph from a completed Python cell for visual inspection. Index counts PNG outputs from 1.',{id,revision,index:{type:'integer',minimum:1,maximum:32}},['id','revision','index']),
 ]);
 
 // Preserve bounded PNG plots for the person viewing the notebook. Rich HTML,
@@ -171,6 +172,23 @@ export function notebookCells(book, context) {
         text += Array.isArray(part) ? part.join('') : typeof part === 'string' ? part : '';
       }
       return {id, revision: state.revision, text: text.slice(0, LIMIT), truncated: text.length > LIMIT};
+    },
+    image({id, revision, index}) {
+      const state = expect(revision), {cell, item} = target(state, id);
+      if (item.type !== 'code') throw Error('Choose a Python code cell.');
+      if (cell.model.isDirty) throw Error('Run this cell again before inspecting its plot.');
+      if (!context.session?.kernel || context.session.kernel.status !== 'idle') throw Error('Python is still running.');
+      if (!Number.isSafeInteger(index) || index < 1 || index > 32) throw Error('Choose a PNG output index from 1 to 32.');
+      const images=[];
+      for (let i=0;i<cell.model.outputs.length;i++) {
+        const raw=cell.model.outputs.get(i).toJSON(), png=raw.data?.['image/png'];
+        if (typeof png==='string') images.push(png);
+      }
+      const png=images[index-1];
+      if (!png) throw Error('No PNG plot at that index.');
+      if (png.length > 3*1024*1024 || !/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(png))
+        throw Error('Plot is invalid or too large to inspect.');
+      return {id,revision:state.revision,index,mimeType:'image/png',data:png};
     },
   });
 }

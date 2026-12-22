@@ -4,9 +4,9 @@ This branch adds a structured notebook cell interface for integration and testin
 
 The existing selected-cell program interface remains available. The new notebook-cells command requires a matching WebOS desktop host and a QCodex MCP provider. The graph-capable combination was deployed in viewer release `c0e11604efafc85c2bb134204c6909094f576f40d4424f7313bf8f1dc094227a`; this component alone is not a complete release.
 
-Agent-run cells can display bounded PNG plots in the notebook. Their tool
-readback remains plain text, and active rich output such as HTML is filtered.
-This does not give QCodex visual inspection of the chart.
+Agent-run cells can display bounded PNG plots in the notebook. `read_output`
+returns plain text. The candidate `read_plot` tool exposes a selected PNG to
+a vision-capable model; active rich output such as HTML is filtered.
 
 An isolated JupyterLite/Pyodide MCP test verified an agent-run Matplotlib plot
 rendered. On the live site a model-driven session wrote and ran the plot cell,
