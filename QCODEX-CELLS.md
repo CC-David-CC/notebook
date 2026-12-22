@@ -11,8 +11,10 @@ a vision-capable model; active rich output such as HTML is filtered.
 An isolated JupyterLite/Pyodide MCP test verified an agent-run Matplotlib plot
 rendered. On the live site a model-driven session wrote and ran the plot cell,
 and a separate browser test verified rendering with the deployed output filter.
-The two live observations were not a single end-to-end visual test.
+Those two observations were separate. A subsequent live QCodex test with
+`qwen4-llm-49-gpu` created a graph, called `read_plot` and correctly read a
+randomly selected value from the image.
 
 Run `node --test tests/reference/*.test.mjs` for unit and reference tests. A separate JupyterLite browser check exercised writing, inserting, running, reading output and deleting a cell while keeping the human selection.
 
-The deployed image transport passed local end-to-end MCP checks. A live model-driven visual interpretation test is in progress.
+The deployed image transport also passed local end-to-end MCP checks.
